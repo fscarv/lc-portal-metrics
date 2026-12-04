@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LC Portal — Métricas da API</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="page-header">
+    <div>
+      <h1>LC Portal — Métricas da API</h1>
+      <p class="subtitle">
+        Acessos e erros HTTP lidos do actuator de produção a cada 5 minutos.
+        <span id="last-collection" class="last-collection">Carregando…</span>
+      </p>
+    </div>
+    <div class="controls" role="toolbar" aria-label="Filtros">
+      <div class="segmented" role="radiogroup" aria-label="Período">
+        <button type="button" role="radio" data-period="today">Hoje</button>
+        <button type="button" role="radio" data-period="24h">24h</button>
+        <button type="button" role="radio" data-period="7d">7 dias</button>
+        <button type="button" role="radio" data-period="30d">30 dias</button>
+      </div>
+      <label class="refresh-select">
+        Atualizar a cada
+        <select id="refresh-minutes">
+          <option value="10">10 min</option>
+          <option value="20">20 min</option>
+          <option value="30">30 min</option>
+        </select>
+      </label>
+      <button type="button" id="refresh-now" class="button">Atualizar agora</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="status-message" class="status-message" role="status" hidden></p>
+
+    <section aria-labelledby="overview-title">
+      <h2 id="overview-title" class="visually-hidden">Resumo do período</h2>
+      <div id="kpis" class="kpis"></div>
+    </section>
+
+    <section class="charts" aria-label="Gráficos">
+      <figure class="chart-card">
+        <figcaption>
+          <h2>Acessos</h2>
+          <p class="chart-subtitle" data-bucket-caption>por hora</p>
+        </figcaption>
+        <div id="requests-chart" class="chart"></div>
+      </figure>
+      <figure class="chart-card">
+        <figcaption>
+          <h2>Erros</h2>
+          <p class="chart-subtitle" data-bucket-caption>por hora</p>
+        </figcaption>
+        <div id="errors-chart" class="chart"></div>
+      </figure>
+    </section>
+
+    <div id="groups"></div>
+
+    <section class="panel" aria-labelledby="errors-title">
+      <h2 id="errors-title">Erros por rota</h2>
+      <div id="errors-table"></div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+</body>
+</html>

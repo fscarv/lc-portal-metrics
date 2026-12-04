@@ -1,0 +1,22 @@
+{
+  "name": "lc-portal-metrics",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dashboard de acessos e erros HTTP da API do LC Portal, a partir das métricas do actuator.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "db:create": "node scripts/create-schema.mjs",
+    "collect:dry-run": "node scripts/collect-dry-run.mjs",
+    "preview": "node scripts/preview-server.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
+  }
+}

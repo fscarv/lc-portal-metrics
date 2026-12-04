@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handleSummaryRequest } from '../src/summary-handler.mjs';
+
+const EMPTY_ROWS = { lastCollectedAt: null, routeStatusRows: [], statusRows: [], hourlyRows: [] };
+
+const repositoryRecordingSince = () => {
+  const calls = [];
+  return {
+    calls,
+    async getSummaryRows(since) {
+      calls.push(since);
+      return EMPTY_ROWS;
+    },
+  };
+};
+
+test('período inválido responde 400', async () => {
+  const response = await handleSummaryRequest(new Request('https://site.test/api/summary?period=1y'), {
+    repository: repositoryRecordingSince(),
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'Período inválido' });
+});
+
+test('sem período usa as últimas 24h e não deixa cachear', async () => {
+  const repository = repositoryRecordingSince();
+  const now = new Date('2026-12-04T12:00:00Z');
+
+  const response = await handleSummaryRequest(new Request('https://site.test/api/summary'), { repository, now });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.equal(repository.calls[0].toISOString(), '2026-12-03T12:00:00.000Z');
+  const body = await response.json();
+  assert.equal(body.period, '24h');
+  assert.equal(body.lastCollectedAt, null);
+});
+
+test('falha no banco responde 500 sem vazar detalhes', async () => {
+  const repository = {
+    async getSummaryRows() {
+      throw new Error('password authentication failed for user neondb_owner');
+    },
+  };
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  try {
+    const response = await handleSummaryRequest(new Request('https://site.test/api/summary?period=7d'), { repository });
+    assert.equal(response.status, 500);
+    assert.deepEqual(await response.json(), { error: 'Não foi possível consultar as métricas' });
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
+test('período com nome herdado do objeto responde 400', async () => {
+  const response = await handleSummaryRequest(new Request('https://site.test/api/summary?period=constructor'), {
+    repository: repositoryRecordingSince(),
+  });
+  assert.equal(response.status, 400);
+});

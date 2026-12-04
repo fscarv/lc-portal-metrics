@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "lc-portal-metrics-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/Portal/lc-portal-metrics/scripts/preview-server.mjs"],
+      "port": 8788
+    }
+  ]
+}
