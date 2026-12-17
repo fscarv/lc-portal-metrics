@@ -1,4 +1,8 @@
 const number = new Intl.NumberFormat('pt-BR');
+const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+const gigabytes = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+const BYTES_PER_GIGABYTE = 1024 ** 3;
+const UNAVAILABLE = '—';
 
 export function renderKpis(container, summary) {
   const totalRequests = summary.hourly.reduce(
@@ -9,7 +13,27 @@ export function renderKpis(container, summary) {
     kpi('Acessos no período', totalRequests, '--series-requests'),
     kpi('Erros 4xx', summary.errors.clientErrorTotal, '--series-client-error'),
     kpi('Erros 5xx', summary.errors.serverErrorTotal, '--series-server-error'),
+    memoryKpi(summary.resources),
+    cpuKpi(summary.resources),
   );
+}
+
+function memoryKpi(resources) {
+  if (!resources || resources.memoryMaxBytes <= 0) {
+    return kpiCard('Uso de memória', UNAVAILABLE, '--series-memory', 'Actuator indisponível');
+  }
+  const usage = resources.memoryUsedBytes / resources.memoryMaxBytes;
+  const detail = `${formatGigabytes(resources.memoryUsedBytes)} de ${formatGigabytes(resources.memoryMaxBytes)} (heap)`;
+  return kpiCard('Uso de memória', percent.format(usage), '--series-memory', detail);
+}
+
+function cpuKpi(resources) {
+  if (!resources) return kpiCard('Uso de CPU', UNAVAILABLE, '--series-cpu', 'Actuator indisponível');
+  return kpiCard('Uso de CPU', percent.format(resources.cpuUsage), '--series-cpu', 'Processo da API, agora');
+}
+
+function formatGigabytes(bytes) {
+  return `${gigabytes.format(bytes / BYTES_PER_GIGABYTE)} GB`;
 }
 
 export function renderGroups(container, groups) {
@@ -49,12 +73,17 @@ export function renderErrors(container, errors) {
 }
 
 function kpi(label, value, colorVariable) {
+  return kpiCard(label, number.format(value), colorVariable);
+}
+
+function kpiCard(label, formattedValue, colorVariable, detail) {
   const card = element('div', 'kpi');
   const labelRow = element('div', 'kpi-label');
   const key = element('span', 'kpi-key');
   key.style.background = `var(${colorVariable})`;
   labelRow.append(key, document.createTextNode(label));
-  card.append(labelRow, element('div', 'kpi-value', number.format(value)));
+  card.append(labelRow, element('div', 'kpi-value', formattedValue));
+  if (detail) card.append(element('div', 'kpi-detail', detail));
   return card;
 }
 

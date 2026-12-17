@@ -11,6 +11,8 @@
   --series-requests: #257de0;
   --series-client-error: #f2a600;
   --series-server-error: #dc3c3d;
+  --series-memory: #7a5af5;
+  --series-cpu: #1a9e77;
   --status-critical: #dc3c3d;
   --status-warning-text: #8a5a00;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -30,6 +32,8 @@
     --series-requests: #338ced;
     --series-client-error: #d28e05;
     --series-server-error: #dc3c3d;
+    --series-memory: #9178f7;
+    --series-cpu: #2bb58c;
     --status-warning-text: #fbb315;
   }
 }
@@ -128,6 +132,7 @@ main { padding: 0 32px 32px; display: grid; gap: 24px; }
 .kpi { padding: 16px 20px; }
 .kpi-label { color: var(--text-secondary); font-size: 0.85rem; display: flex; align-items: center; gap: 8px; }
 .kpi-value { font-size: 2rem; font-weight: 600; margin-top: 4px; }
+.kpi-detail { color: var(--text-secondary); font-size: 0.8rem; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .kpi-key { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }

@@ -10,6 +10,8 @@ const PORT = Number(process.env.PORT) || 8788;
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const CONTENT_TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
 const HOUR_MS = 60 * 60 * 1000;
+// Valores de uma leitura real do actuator (heap G1 de ~1,4 GB).
+const SAMPLE_RESOURCES = { cpuUsage: 0.087, memoryUsedBytes: 745_545_728, memoryMaxBytes: 1_468_006_398 };
 
 // Proporções tiradas de uma leitura real do actuator (38,5 h de uptime).
 const SAMPLE_ROUTE_TOTALS_PER_HOUR = [
@@ -68,7 +70,10 @@ function sumByStatus(hourlyRows) {
 createServer(async (request, response) => {
   const url = new URL(request.url, `http://localhost:${PORT}`);
   if (url.pathname === '/api/summary') {
-    const summaryResponse = await handleSummaryRequest(new Request(url), { repository: sampleRepository });
+    const summaryResponse = await handleSummaryRequest(new Request(url), {
+      repository: sampleRepository,
+      readResources: async () => (process.env.PREVIEW_EMPTY === '1' ? null : SAMPLE_RESOURCES),
+    });
     response.writeHead(summaryResponse.status, Object.fromEntries(summaryResponse.headers));
     response.end(await summaryResponse.text());
     return;
