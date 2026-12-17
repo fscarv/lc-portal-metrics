@@ -60,3 +60,30 @@ test('período com nome herdado do objeto responde 400', async () => {
   });
   assert.equal(response.status, 400);
 });
+
+test('inclui CPU e memória lidos do actuator', async () => {
+  const resources = { cpuUsage: 0.25, memoryUsedBytes: 512, memoryMaxBytes: 1024 };
+  const response = await handleSummaryRequest(new Request('https://site.test/api/summary'), {
+    repository: repositoryRecordingSince(),
+    readResources: async () => resources,
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).resources, resources);
+});
+
+test('falha ao ler CPU e memória não derruba o resumo', async () => {
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  try {
+    const response = await handleSummaryRequest(new Request('https://site.test/api/summary'), {
+      repository: repositoryRecordingSince(),
+      readResources: async () => {
+        throw new Error('actuator fora do ar');
+      },
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).resources, null);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});

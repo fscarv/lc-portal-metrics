@@ -1,6 +1,10 @@
 const DEFAULT_TIMEOUT_MS = 10_000;
 const REQUESTS_METRIC = 'http.server.requests';
 const UPTIME_METRIC = 'process.uptime';
+const PROCESS_CPU_METRIC = 'process.cpu.usage';
+const MEMORY_USED_METRIC = 'jvm.memory.used';
+const MEMORY_MAX_METRIC = 'jvm.memory.max';
+const HEAP_AREA_TAG = 'area:heap';
 
 export class ActuatorRequestError extends Error {
   constructor(url, reason) {
@@ -30,6 +34,19 @@ export function createActuatorClient({ baseUrl, fetchImpl = fetch, timeoutMs = D
     async getUptimeSeconds() {
       const metric = await fetchMetric(metricsUrl(UPTIME_METRIC));
       return measurement(metric, 'VALUE');
+    },
+
+    async getProcessCpuUsage() {
+      const metric = await fetchMetric(metricsUrl(PROCESS_CPU_METRIC));
+      return measurement(metric, 'VALUE');
+    },
+
+    async getHeapMemory() {
+      const [used, max] = await Promise.all([
+        fetchMetric(metricsUrl(MEMORY_USED_METRIC, [HEAP_AREA_TAG])),
+        fetchMetric(metricsUrl(MEMORY_MAX_METRIC, [HEAP_AREA_TAG])),
+      ]);
+      return { usedBytes: measurement(used, 'VALUE'), maxBytes: measurement(max, 'VALUE') };
     },
 
     async getRequestsMetric(tags) {
