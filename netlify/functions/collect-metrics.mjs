@@ -1,20 +1,22 @@
 import { createActuatorClient } from '../../src/actuator-client.mjs';
 import { createMetricsRepository } from '../../src/metrics-repository.mjs';
 import { createNeonQuery } from '../../src/neon-query.mjs';
-import { runCollection } from '../../src/run-collection.mjs';
-import { actuatorBaseUrl } from '../../src/config.mjs';
+import { collectProducts, ProductCollectionError } from '../../src/collect-products.mjs';
+import { actuatorClientOptions } from '../../src/config.mjs';
+import { PRODUCTS } from '../../src/products.mjs';
 
 export default async () => {
-  try {
-    const result = await runCollection({
-      actuatorClient: createActuatorClient({ baseUrl: actuatorBaseUrl() }),
-      repository: createMetricsRepository(createNeonQuery(process.env.DATABASE_URL)),
-    });
-    console.log('Coleta gravada', result);
-  } catch (error) {
-    console.error('Coleta abortada; a próxima cobre o intervalo.', error);
-    throw error;
+  const { collected, failures } = await collectProducts({
+    products: PRODUCTS,
+    createActuatorClient: (product) => createActuatorClient(actuatorClientOptions(product)),
+    repository: createMetricsRepository(createNeonQuery(process.env.DATABASE_URL)),
+  });
+
+  for (const result of collected) console.log('Coleta gravada', result);
+  for (const { productId, error } of failures) {
+    console.error(`Coleta de ${productId} abortada; a próxima cobre o intervalo.`, error);
   }
+  if (failures.length > 0) throw new ProductCollectionError(failures);
 };
 
 export const config = { schedule: '*/5 * * * *' };

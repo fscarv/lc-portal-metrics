@@ -4,6 +4,7 @@ import { createActuatorClient, ActuatorRequestError } from '../src/actuator-clie
 import { readActuatorSnapshot } from '../src/snapshot-reader.mjs';
 import { createFakeActuatorFetch } from './fake-actuator.mjs';
 
+const TRACKED_URIS = new Set(['/api/desktop/contratos']);
 const BASE_URL = 'https://api.example.test/help/admin/actuator';
 const FIXTURE = {
   uptimeSeconds: 3600.5,
@@ -18,7 +19,7 @@ test('lê uptime, totais por status e pares rota×status', async () => {
   const { fetchImpl, requestedUrls } = createFakeActuatorFetch(FIXTURE);
   const client = createActuatorClient({ baseUrl: BASE_URL, fetchImpl });
 
-  const snapshot = await readActuatorSnapshot(client);
+  const snapshot = await readActuatorSnapshot(client, { trackedUris: TRACKED_URIS });
 
   assert.equal(snapshot.uptimeSeconds, 3600.5);
   assert.deepEqual(snapshot.statusTotals, [
@@ -38,7 +39,7 @@ test('lê uptime, totais por status e pares rota×status', async () => {
 
 test('valor da tag uri vai codificado na URL', async () => {
   const { fetchImpl, requestedUrls } = createFakeActuatorFetch(FIXTURE);
-  await readActuatorSnapshot(createActuatorClient({ baseUrl: BASE_URL, fetchImpl }));
+  await readActuatorSnapshot(createActuatorClient({ baseUrl: BASE_URL, fetchImpl }), { trackedUris: TRACKED_URIS });
   assert.ok(requestedUrls.some((url) => url.includes('tag=uri:%2Fapi%2Fdesktop%2Fcontratos')));
 });
 
@@ -47,7 +48,7 @@ test('falha em uma chamada de par rejeita a leitura inteira', async () => {
     failWhen: (url) => url.includes('tag=uri:') && url.includes('status:404'),
   });
   const client = createActuatorClient({ baseUrl: BASE_URL, fetchImpl });
-  await assert.rejects(readActuatorSnapshot(client), ActuatorRequestError);
+  await assert.rejects(readActuatorSnapshot(client, { trackedUris: TRACKED_URIS }), ActuatorRequestError);
 });
 
 test('timeout vira ActuatorRequestError', async () => {
@@ -62,4 +63,15 @@ test('timeout vira ActuatorRequestError', async () => {
     });
   const client = createActuatorClient({ baseUrl: BASE_URL, fetchImpl: neverAnswers, timeoutMs: 20 });
   await assert.rejects(client.getUptimeSeconds(), ActuatorRequestError);
+});
+
+test('envia os headers configurados em toda chamada', async () => {
+  const sentHeaders = [];
+  const fetchImpl = async (url, { headers }) => {
+    sentHeaders.push(headers);
+    return new Response(JSON.stringify({ measurements: [{ statistic: 'VALUE', value: 1 }], availableTags: [] }));
+  };
+  const client = createActuatorClient({ baseUrl: BASE_URL, headers: { 'X-Actuator-Key': 'segredo' }, fetchImpl });
+  await client.getHeapMemory();
+  assert.deepEqual(sentHeaders, [{ 'X-Actuator-Key': 'segredo' }, { 'X-Actuator-Key': 'segredo' }]);
 });

@@ -1,18 +1,29 @@
-import { TRACKED_ROUTE_GROUPS, isErrorStatus } from './tracked-routes.mjs';
+import { isErrorStatus } from './tracked-routes.mjs';
 
 const FIRST_SERVER_ERROR_STATUS = 500;
 
-export function buildSummary({ lastCollectedAt, routeStatusRows, statusRows, hourlyRows }) {
+export function buildSummary({ lastCollectedAt, routeStatusRows, statusRows, hourlyRows }, routeGroups) {
   return {
     lastCollectedAt,
-    groups: buildGroups(routeStatusRows),
+    groups: buildGroups(routeStatusRows, routeGroups),
     errors: buildErrors(statusRows, routeStatusRows),
     hourly: buildHourly(hourlyRows),
   };
 }
 
-function buildGroups(routeStatusRows) {
-  return TRACKED_ROUTE_GROUPS.map(({ id, title, routes }) => ({
+export function totalsByStatusClass(statusRows) {
+  const totals = { requests: 0, clientErrorTotal: 0, serverErrorTotal: 0 };
+  for (const { status, total } of statusRows) {
+    totals.requests += total;
+    const statusGroup = statusClass(status);
+    if (statusGroup === 'clientError') totals.clientErrorTotal += total;
+    if (statusGroup === 'serverError') totals.serverErrorTotal += total;
+  }
+  return totals;
+}
+
+function buildGroups(routeStatusRows, routeGroups) {
+  return routeGroups.map(({ id, title, routes }) => ({
     id,
     title,
     routes: routes.map(({ uri, label }) => {
@@ -31,9 +42,10 @@ function buildGroups(routeStatusRows) {
 }
 
 function buildErrors(statusRows, routeStatusRows) {
+  const { clientErrorTotal, serverErrorTotal } = totalsByStatusClass(statusRows);
   return {
-    clientErrorTotal: sumTotals(statusRows.filter((row) => statusClass(row.status) === 'clientError')),
-    serverErrorTotal: sumTotals(statusRows.filter((row) => statusClass(row.status) === 'serverError')),
+    clientErrorTotal,
+    serverErrorTotal,
     rows: routeStatusRows
       .filter((row) => isErrorStatus(row.status) && row.total > 0)
       .sort((first, second) => second.total - first.total),
