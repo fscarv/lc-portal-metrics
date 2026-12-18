@@ -3,14 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LC Portal — Métricas da API</title>
+  <title>Métricas das APIs — LC Sistemas</title>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
+  <nav id="product-bar" class="product-bar" role="tablist" aria-label="Produto"></nav>
+
   <header class="page-header">
     <div>
-      <h1>LC Portal — Métricas da API</h1>
+      <h1 id="page-title">Métricas das APIs</h1>
       <p class="subtitle">
         Acessos e erros HTTP lidos do actuator de produção a cada 5 minutos.
         <span id="last-collection" class="last-collection">Carregando…</span>
@@ -35,7 +37,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="dashboard" role="tabpanel">
     <p id="status-message" class="status-message" role="status" hidden></p>
 
     <section aria-labelledby="overview-title">

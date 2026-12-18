@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Métricas das APIs — demonstração da seleção de produtos</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f9f9f9;
+      --surface-1: #ffffff;
+      --text-primary: #191919;
+      --text-secondary: #666666;
+      --gridline: #e7e7e7;
+      --baseline: #c2c2c2;
+      --border: rgba(11, 11, 11, 0.10);
+      --accent: #257de0;
+      --series-requests: #257de0;
+      --series-client-error: #f2a600;
+      --series-server-error: #dc3c3d;
+      --series-memory: #7a5af5;
+      --series-cpu: #1a9e77;
+      --status-ok: #1a9e77;
+      --status-critical: #dc3c3d;
+      --status-warning-text: #8a5a00;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --page: #0b0b0b;
+        --surface-1: #191919;
+        --text-primary: #efefef;
+        --text-secondary: #9c9c9c;
+        --gridline: #303030;
+        --baseline: #474747;
+        --border: rgba(255, 255, 255, 0.10);
+        --accent: #338ced;
+        --series-requests: #338ced;
+        --series-client-error: #d28e05;
+        --series-memory: #9178f7;
+        --series-cpu: #2bb58c;
+        --status-ok: #2bb58c;
+        --status-warning-text: #fbb315;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--text-primary); line-height: 1.4; }
+    h1, h2, h3 { margin: 0; font-weight: 600; }
+    h1 { font-size: 1.35rem; }
+    h2 { font-size: 1rem; }
+    h3 { font-size: 0.95rem; }
+
+    .demo-banner {
+      margin: 0; padding: 8px 32px; font-size: 0.8rem; text-align: center;
+      background: var(--accent); color: #fff;
+    }
+
+    /* ---------- Seleção de produto (novo) ---------- */
+    .product-bar {
+      display: flex; gap: 12px; flex-wrap: wrap;
+      padding: 20px 32px 0;
+    }
+    .product-tab {
+      font: inherit; color: inherit; text-align: left; cursor: pointer;
+      display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px;
+      min-width: 260px; padding: 12px 16px;
+      background: var(--surface-1);
+      border: 1px solid var(--border); border-radius: 12px;
+      position: relative;
+    }
+    .product-tab:hover { border-color: var(--baseline); }
+    .product-tab[aria-selected="true"] {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .product-tab[aria-selected="true"]::after {
+      content: ""; position: absolute; left: 16px; right: 16px; bottom: -1px;
+      height: 3px; border-radius: 3px 3px 0 0; background: var(--accent);
+    }
+    .product-dot {
+      grid-row: 1 / span 3; align-self: start; margin-top: 6px;
+      width: 10px; height: 10px; border-radius: 50%; background: var(--status-ok);
+    }
+    .product-dot.down { background: var(--status-critical); }
+    .product-name { font-weight: 600; }
+    .product-host { color: var(--text-secondary); font-size: 0.75rem; font-family: ui-monospace, Consolas, monospace; }
+    .product-stats { color: var(--text-secondary); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+    .product-stats .has-errors { color: var(--status-warning-text); font-weight: 600; }
+
+    /* ---------- Layout existente ---------- */
+    .page-header {
+      display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between;
+      padding: 20px 32px 16px;
+    }
+    .subtitle { margin: 4px 0 0; color: var(--text-secondary); font-size: 0.875rem; }
+    .last-collection { display: inline-block; margin-left: 8px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); padding: 2px; }
+    .segmented button, .button, select { font: inherit; font-size: 0.875rem; color: var(--text-primary); }
+    .segmented button { border: 0; background: transparent; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+    .segmented button[aria-checked="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+    .refresh-select { display: inline-flex; gap: 6px; align-items: center; font-size: 0.875rem; color: var(--text-secondary); }
+    select, .button { border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); padding: 6px 10px; }
+    .button { cursor: pointer; }
+    .button:hover, .segmented button:hover:not([aria-checked="true"]) { background: var(--gridline); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    main { padding: 0 32px 32px; display: grid; gap: 24px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+    .kpi, .panel, .chart-card, .route-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; }
+    .kpi { padding: 16px 20px; }
+    .kpi-label { color: var(--text-secondary); font-size: 0.85rem; display: flex; align-items: center; gap: 8px; }
+    .kpi-value { font-size: 2rem; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi-detail { color: var(--text-secondary); font-size: 0.8rem; margin-top: 2px; }
+    .kpi-key { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+    .chart-card { margin: 0; padding: 16px 20px; }
+    .chart-subtitle { margin: 2px 0 8px; color: var(--text-secondary); font-size: 0.8rem; }
+    .chart svg { display: block; width: 100%; height: 200px; }
+    .chart .axis-label { fill: var(--text-secondary); font-size: 11px; }
+    .chart .gridline { stroke: var(--gridline); }
+    .chart .baseline { stroke: var(--baseline); }
+    .legend { display: flex; gap: 16px; margin-top: 8px; color: var(--text-secondary); font-size: 0.8rem; }
+    .legend-item { display: inline-flex; gap: 6px; align-items: center; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 2px; }
+
+    #groups { display: grid; gap: 24px; }
+    .group { display: grid; gap: 12px; }
+    .route-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+    .route-card { padding: 14px 16px; display: grid; gap: 6px; }
+    .route-uri { color: var(--text-secondary); font-size: 0.75rem; font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+    .route-total { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .route-errors { font-size: 0.85rem; color: var(--text-secondary); }
+    .route-errors.has-errors { color: var(--status-warning-text); font-weight: 600; }
+    .status-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .status-chip { font-size: 0.75rem; border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; font-variant-numeric: tabular-nums; }
+
+    .panel { padding: 16px 20px; display: grid; gap: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--gridline); }
+    th { color: var(--text-secondary); font-weight: 600; }
+    td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
+    td.uri { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; }
+
+    @media (max-width: 640px) {
+      .product-bar, .page-header, main { padding-left: 16px; padding-right: 16px; }
+      .product-tab { min-width: 0; flex: 1 1 100%; }
+      .charts { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <p class="demo-banner">Demonstração com dados fictícios — só para validar a seleção de produtos.</p>
+
+  <nav class="product-bar" role="tablist" aria-label="Produto">
+    <button type="button" class="product-tab" role="tab" data-product="portal" aria-controls="dashboard">
+      <span class="product-dot"></span>
+      <span class="product-name">LC Portal API</span>
+      <span class="product-host">portal-api.lcsistemas.com.br</span>
+      <span class="product-stats" data-product-stats></span>
+    </button>
+    <button type="button" class="product-tab" role="tab" data-product="lcpass" aria-controls="dashboard">
+      <span class="product-dot"></span>
+      <span class="product-name">LC Pass</span>
+      <span class="product-host">lcws-api.lcsistemas.com.br</span>
+      <span class="product-stats" data-product-stats></span>
+    </button>
+  </nav>
+
+  <header class="page-header">
+    <div>
+      <h1 id="page-title"></h1>
+      <p class="subtitle">
+        Acessos e erros HTTP lidos do actuator de produção a cada 5 minutos.
+        <span class="last-collection">Última coleta: 18/12 às 14:35</span>
+      </p>
+    </div>
+    <div class="controls" role="toolbar" aria-label="Filtros">
+      <div class="segmented" role="radiogroup" aria-label="Período">
+        <button type="button" role="radio" aria-checked="false">Hoje</button>
+        <button type="button" role="radio" aria-checked="true">24h</button>
+        <button type="button" role="radio" aria-checked="false">7 dias</button>
+        <button type="button" role="radio" aria-checked="false">30 dias</button>
+      </div>
+      <label class="refresh-select">
+        Atualizar a cada
+        <select><option>10 min</option><option>20 min</option><option>30 min</option></select>
+      </label>
+      <button type="button" class="button">Atualizar agora</button>
+    </div>
+  </header>
+
+  <main id="dashboard" role="tabpanel">
+    <section aria-label="Resumo do período"><div id="kpis" class="kpis"></div></section>
+
+    <section class="charts" aria-label="Gráficos">
+      <figure class="chart-card">
+        <figcaption><h2>Acessos</h2><p class="chart-subtitle">por hora</p></figcaption>
+        <div id="requests-chart" class="chart"></div>
+      </figure>
+      <figure class="chart-card">
+        <figcaption><h2>Erros</h2><p class="chart-subtitle">por hora</p></figcaption>
+        <div id="errors-chart" class="chart"></div>
+      </figure>
+    </section>
+
+    <div id="groups"></div>
+
+    <section class="panel" aria-labelledby="errors-title">
+      <h2 id="errors-title">Erros por rota</h2>
+      <div id="errors-table"></div>
+    </section>
+  </main>
+
+  <script>
+    const PRODUCTS = {
+      portal: {
+        title: 'LC Portal — Métricas da API',
+        memory: { usedGb: 1.42, maxGb: 3.0 },
+        cpu: 0.18,
+        hourlyBase: 900,
+        groups: [
+          { title: 'Contratos', routes: [
+            { label: 'Abertura de sistema', uri: '/api/desktop/abertura-sistema', statuses: [[200, 8421], [500, 2]] },
+            { label: 'Desktop login', uri: '/api/desktop/contratos', statuses: [[200, 5310], [404, 14]] },
+            { label: 'Desktop login log', uri: '/api/desktop/desktop-login-log', statuses: [[200, 5288]] },
+          ] },
+          { title: 'Portal', routes: [
+            { label: 'Login', uri: '/autenticacao/login', statuses: [[200, 412], [401, 37]] },
+            { label: '2ª via — listagem', uri: '/api/revendas/faturas/segunda-via', statuses: [[200, 96]] },
+            { label: '2ª via — Cora', uri: '/api/revendas/faturas/reemissao', statuses: [[200, 21], [500, 1]] },
+            { label: '2ª via — LC Pay', uri: '/api/lc-payment/reemitir-fatura', statuses: [[200, 9]] },
+          ] },
+        ],
+      },
+      lcpass: {
+        title: 'LC Pass — Métricas da API',
+        memory: { usedGb: 0.61, maxGb: 1.5 },
+        cpu: 0.07,
+        hourlyBase: 520,
+        groups: [
+          { title: 'Autorização', routes: [
+            { label: 'LC ERP — senha do PDV', uri: '/api/v1/autorizacao/lcerp', statuses: [[200, 9874], [400, 23], [401, 6], [500, 3]] },
+            { label: 'LC WEB — acesso', uri: '/api/v1/autorizacao/lcweb', statuses: [[200, 2716], [400, 11], [401, 2]] },
+          ] },
+          { title: 'Saúde', routes: [
+            { label: 'Status', uri: '/api/v1/status', statuses: [[200, 288]] },
+            { label: 'Health check', uri: '/actuator/health', statuses: [[200, 287], [503, 1]] },
+          ] },
+        ],
+      },
+    };
+
+    const STORAGE_KEY = 'selectedProduct';
+    const number = new Intl.NumberFormat('pt-BR');
+    const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+    const gigabytes = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+    const tabs = [...document.querySelectorAll('[data-product]')];
+
+    function routeErrorTotal(route) {
+      return route.statuses.filter(([status]) => status >= 400).reduce((sum, [, total]) => sum + total, 0);
+    }
+    function productTotals(product) {
+      const routes = product.groups.flatMap((group) => group.routes);
+      const sumBy = (predicate) => routes.flatMap((route) => route.statuses)
+        .filter(([status]) => predicate(status)).reduce((sum, [, total]) => sum + total, 0);
+      return {
+        requests: sumBy(() => true),
+        clientErrors: sumBy((status) => status >= 400 && status < 500),
+        serverErrors: sumBy((status) => status >= 500),
+      };
+    }
+
+    function hourlySeries(product, seed) {
+      let state = seed;
+      const random = () => (state = (state * 9301 + 49297) % 233280) / 233280;
+      return Array.from({ length: 24 }, (_, index) => {
+        const hour = (15 + index) % 24;
+        const businessHours = hour >= 7 && hour <= 19 ? 1 : 0.15;
+        const requests = Math.round(product.hourlyBase * businessHours * (0.7 + random() * 0.6));
+        return {
+          label: `${String(hour).padStart(2, '0')}h`,
+          requests,
+          clientError: Math.round(random() * 4 * businessHours),
+          serverError: random() > 0.85 ? 1 : 0,
+        };
+      });
+    }
+
+    function renderProductTabs() {
+      tabs.forEach((tab) => {
+        const totals = productTotals(PRODUCTS[tab.dataset.product]);
+        const errors = totals.clientErrors + totals.serverErrors;
+        const stats = tab.querySelector('[data-product-stats]');
+        stats.innerHTML = `${number.format(totals.requests)} acessos · `
+          + `<span class="${totals.serverErrors > 0 ? 'has-errors' : ''}">${number.format(errors)} erros</span> · 24h`;
+      });
+    }
+
+    function selectProduct(productId) {
+      const product = PRODUCTS[productId];
+      tabs.forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.product === productId)));
+      localStorage.setItem(STORAGE_KEY, productId);
+      history.replaceState(null, '', `#${productId}`);
+      document.getElementById('page-title').textContent = product.title;
+      document.title = product.title;
+
+      const totals = productTotals(product);
+      const hourly = hourlySeries(product, productId === 'portal' ? 7 : 42);
+      renderKpis(product, totals);
+      renderChart('requests-chart', hourly, [{ key: 'requests', label: 'Acessos', color: '--series-requests' }]);
+      renderChart('errors-chart', hourly, [
+        { key: 'clientError', label: 'Erros 4xx', color: '--series-client-error' },
+        { key: 'serverError', label: 'Erros 5xx', color: '--series-server-error' },
+      ]);
+      renderGroups(product);
+      renderErrors(product);
+    }
+
+    function kpiCard(label, value, color, detail) {
+      return `<div class="kpi"><div class="kpi-label"><span class="kpi-key" style="background:var(${color})"></span>${label}</div>`
+        + `<div class="kpi-value">${value}</div>${detail ? `<div class="kpi-detail">${detail}</div>` : ''}</div>`;
+    }
+    function renderKpis(product, totals) {
+      document.getElementById('kpis').innerHTML = [
+        kpiCard('Acessos no período', number.format(totals.requests), '--series-requests'),
+        kpiCard('Erros 4xx', number.format(totals.clientErrors), '--series-client-error'),
+        kpiCard('Erros 5xx', number.format(totals.serverErrors), '--series-server-error'),
+        kpiCard('Uso de memória', percent.format(product.memory.usedGb / product.memory.maxGb), '--series-memory',
+          `${gigabytes.format(product.memory.usedGb)} GB de ${gigabytes.format(product.memory.maxGb)} GB (heap)`),
+        kpiCard('Uso de CPU', percent.format(product.cpu), '--series-cpu', 'Processo da API, agora'),
+      ].join('');
+    }
+
+    function renderChart(containerId, buckets, series) {
+      const width = 600, height = 200, left = 36, bottom = 20, top = 8;
+      const max = Math.max(1, ...buckets.map((bucket) => series.reduce((sum, s) => sum + bucket[s.key], 0)));
+      const slot = (width - left) / buckets.length;
+      const scale = (value) => (value / max) * (height - top - bottom);
+      let svg = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="${series.map((s) => s.label).join(' e ')} por hora">`;
+      [0, 0.5, 1].forEach((ratio) => {
+        const y = height - bottom - ratio * (height - top - bottom);
+        svg += `<line class="${ratio === 0 ? 'baseline' : 'gridline'}" x1="${left}" x2="${width}" y1="${y}" y2="${y}"/>`;
+        svg += `<text class="axis-label" x="${left - 6}" y="${y + 4}" text-anchor="end">${number.format(Math.round(max * ratio))}</text>`;
+      });
+      buckets.forEach((bucket, index) => {
+        let stackTop = height - bottom;
+        series.forEach((s) => {
+          const barHeight = scale(bucket[s.key]);
+          stackTop -= barHeight;
+          if (barHeight > 0) {
+            svg += `<rect x="${left + index * slot + 2}" y="${stackTop}" width="${slot - 4}" height="${barHeight}" rx="2" style="fill:var(${s.color})"><title>${bucket.label} — ${s.label}: ${number.format(bucket[s.key])}</title></rect>`;
+          }
+        });
+        if (index % 4 === 0) svg += `<text class="axis-label" x="${left + index * slot + slot / 2}" y="${height - 4}" text-anchor="middle">${bucket.label}</text>`;
+      });
+      svg += '</svg>';
+      const legend = series.length > 1
+        ? `<div class="legend">${series.map((s) => `<span class="legend-item"><span class="legend-swatch" style="background:var(${s.color})"></span>${s.label}</span>`).join('')}</div>`
+        : '';
+      document.getElementById(containerId).innerHTML = svg + legend;
+    }
+
+    function renderGroups(product) {
+      document.getElementById('groups').innerHTML = product.groups.map((group) => `
+        <section class="group" aria-label="${group.title}">
+          <h2>${group.title}</h2>
+          <div class="route-grid">${group.routes.map(routeCard).join('')}</div>
+        </section>`).join('');
+    }
+    function routeCard(route) {
+      const total = route.statuses.reduce((sum, [, count]) => sum + count, 0);
+      const errors = routeErrorTotal(route);
+      return `<article class="route-card">
+        <h3>${route.label}</h3>
+        <div class="route-uri">${route.uri}</div>
+        <div class="route-total">${number.format(total)}</div>
+        <div class="route-errors ${errors ? 'has-errors' : ''}">${errors ? `${number.format(errors)} com erro` : 'Sem erros'}</div>
+        <div class="status-chips">${route.statuses.map(([status, count]) => `<span class="status-chip">${status}: ${number.format(count)}</span>`).join('')}</div>
+      </article>`;
+    }
+
+    function renderErrors(product) {
+      const rows = product.groups.flatMap((group) => group.routes)
+        .flatMap((route) => route.statuses.filter(([status]) => status >= 400).map(([status, total]) => ({ uri: route.uri, status, total })))
+        .sort((first, second) => second.total - first.total);
+      document.getElementById('errors-table').innerHTML = `<table>
+        <thead><tr><th scope="col">Rota</th><th scope="col" class="number">Status</th><th scope="col" class="number">Quantidade</th></tr></thead>
+        <tbody>${rows.map((row) => `<tr><td class="uri">${row.uri}</td><td class="number">${row.status}</td><td class="number">${number.format(row.total)}</td></tr>`).join('')}</tbody>
+      </table>`;
+    }
+
+    tabs.forEach((tab) => tab.addEventListener('click', () => selectProduct(tab.dataset.product)));
+    window.addEventListener('hashchange', () => {
+      const fromHash = location.hash.slice(1);
+      if (PRODUCTS[fromHash]) selectProduct(fromHash);
+    });
+
+    renderProductTabs();
+    const initial = [location.hash.slice(1), localStorage.getItem(STORAGE_KEY)].find((id) => PRODUCTS[id]) || 'portal';
+    selectProduct(initial);
+  </script>
+</body>
+</html>

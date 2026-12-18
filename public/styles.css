@@ -13,6 +13,7 @@
   --series-server-error: #dc3c3d;
   --series-memory: #7a5af5;
   --series-cpu: #1a9e77;
+  --status-ok: #1a9e77;
   --status-critical: #dc3c3d;
   --status-warning-text: #8a5a00;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -34,6 +35,7 @@
     --series-server-error: #dc3c3d;
     --series-memory: #9178f7;
     --series-cpu: #2bb58c;
+    --status-ok: #2bb58c;
     --status-warning-text: #fbb315;
   }
 }
@@ -52,13 +54,58 @@ h1 { font-size: 1.35rem; }
 h2 { font-size: 1rem; }
 h3 { font-size: 0.95rem; }
 
+.product-bar { display: flex; flex-wrap: wrap; gap: 12px; padding: 20px 32px 0; }
+.product-bar:empty { display: none; }
+.product-tab {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-width: 260px;
+  padding: 12px 16px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.product-tab:hover { border-color: var(--baseline); }
+.product-tab[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.product-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+.product-dot {
+  grid-row: 1 / span 3;
+  align-self: start;
+  margin-top: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--status-ok);
+}
+.product-dot.stale { background: var(--status-critical); }
+.product-name { font-weight: 600; }
+.product-host { color: var(--text-secondary); font-size: 0.75rem; font-family: ui-monospace, Consolas, monospace; }
+.product-stats { color: var(--text-secondary); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.product-stats .has-errors { color: var(--status-warning-text); font-weight: 600; }
+
 .page-header {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 24px 32px 16px;
+  padding: 20px 32px 16px;
 }
 
 .subtitle { margin: 4px 0 0; color: var(--text-secondary); font-size: 0.875rem; }
@@ -206,6 +253,7 @@ td.uri { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; over
 }
 
 @media (max-width: 640px) {
-  .page-header, main { padding-left: 16px; padding-right: 16px; }
+  .product-bar, .page-header, main { padding-left: 16px; padding-right: 16px; }
+  .product-tab { min-width: 0; flex: 1 1 100%; }
   .charts { grid-template-columns: 1fr; }
 }

@@ -13,7 +13,7 @@ export class ActuatorRequestError extends Error {
   }
 }
 
-export function createActuatorClient({ baseUrl, fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+export function createActuatorClient({ baseUrl, headers = {}, fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS }) {
   const metricsUrl = (metricName, tags = []) => {
     const query = tags.map((tag) => `tag=${encodeTag(tag)}`).join('&');
     return `${baseUrl}/metrics/${metricName}${query ? `?${query}` : ''}`;
@@ -22,7 +22,7 @@ export function createActuatorClient({ baseUrl, fetchImpl = fetch, timeoutMs = D
   const fetchMetric = async (url) => {
     let response;
     try {
-      response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
+      response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
     } catch (error) {
       throw new ActuatorRequestError(url, error.message);
     }
