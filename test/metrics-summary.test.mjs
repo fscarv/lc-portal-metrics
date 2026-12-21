@@ -8,8 +8,8 @@ const repositoryRecordingSince = () => {
   const calls = [];
   return {
     calls,
-    async getSummaryRows(since) {
-      calls.push(since);
+    async getSummaryRows(productId, since) {
+      calls.push({ productId, since });
       return EMPTY_ROWS;
     },
   };
@@ -31,9 +31,11 @@ test('sem período usa as últimas 24h e não deixa cachear', async () => {
 
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
-  assert.equal(repository.calls[0].toISOString(), '2026-12-03T12:00:00.000Z');
+  assert.equal(repository.calls[0].since.toISOString(), '2026-12-03T12:00:00.000Z');
   const body = await response.json();
   assert.equal(body.period, '24h');
+  assert.equal(body.product, 'portal');
+  assert.equal(repository.calls[0].productId, 'portal');
   assert.equal(body.lastCollectedAt, null);
 });
 
@@ -86,4 +88,31 @@ test('falha ao ler CPU e memória não derruba o resumo', async () => {
   } finally {
     console.error = originalConsoleError;
   }
+});
+
+test('produto inválido responde 400', async () => {
+  for (const product of ['outro', 'constructor']) {
+    const response = await handleSummaryRequest(new Request(`https://site.test/api/summary?product=${product}`), {
+      repository: repositoryRecordingSince(),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: 'Produto inválido' });
+  }
+});
+
+test('LC Pass consulta o banco e o actuator do próprio produto', async () => {
+  const repository = repositoryRecordingSince();
+  const resourceProducts = [];
+  const response = await handleSummaryRequest(new Request('https://site.test/api/summary?product=lcpass'), {
+    repository,
+    readResources: async (product) => {
+      resourceProducts.push(product.id);
+      return null;
+    },
+  });
+  const body = await response.json();
+  assert.equal(body.product, 'lcpass');
+  assert.equal(repository.calls[0].productId, 'lcpass');
+  assert.deepEqual(resourceProducts, ['lcpass']);
+  assert.deepEqual(body.groups.map((group) => group.id), ['authorization', 'health']);
 });

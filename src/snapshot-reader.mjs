@@ -2,7 +2,7 @@ import { buildPairQueries } from './collection-plan.mjs';
 
 const DEFAULT_CONCURRENCY = 10;
 
-export async function readActuatorSnapshot(client, { concurrency = DEFAULT_CONCURRENCY } = {}) {
+export async function readActuatorSnapshot(client, { trackedUris, concurrency = DEFAULT_CONCURRENCY }) {
   const [uptimeSeconds, requestsMetric] = await Promise.all([
     client.getUptimeSeconds(),
     client.getRequestsMetric([]),
@@ -16,7 +16,7 @@ export async function readActuatorSnapshot(client, { concurrency = DEFAULT_CONCU
   const urisByStatus = new Map(
     statuses.map((status, index) => [status, statusMetrics[index].availableTags.get('uri') ?? []]),
   );
-  const pairs = buildPairQueries(urisByStatus);
+  const pairs = buildPairQueries(urisByStatus, trackedUris);
   const pairMetrics = await mapWithConcurrency(pairs, concurrency, ({ status, uri }) =>
     client.getRequestsMetric([`status:${status}`, `uri:${uri}`]),
   );

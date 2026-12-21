@@ -1,10 +1,10 @@
-import { isErrorStatus, isTrackedUri } from './tracked-routes.mjs';
+import { isErrorStatus } from './tracked-routes.mjs';
 
-export function buildPairQueries(urisByStatus) {
+export function buildPairQueries(urisByStatus, trackedUris) {
   const pairs = [];
   for (const [status, uris] of urisByStatus) {
     for (const uri of uris) {
-      if (isErrorStatus(status) || isTrackedUri(uri)) pairs.push({ status, uri });
+      if (isErrorStatus(status) || trackedUris.has(uri)) pairs.push({ status, uri });
     }
   }
   return pairs.sort(byStatusThenUri);

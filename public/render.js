@@ -36,6 +36,35 @@ function formatGigabytes(bytes) {
   return `${gigabytes.format(bytes / BYTES_PER_GIGABYTE)} GB`;
 }
 
+export function renderProductTabs(container, { products, selectedProductId, isStale }) {
+  container.replaceChildren(
+    ...products.map((product) => {
+      const isSelected = product.id === selectedProductId;
+      const tab = element('button', 'product-tab');
+      tab.type = 'button';
+      tab.setAttribute('role', 'tab');
+      tab.dataset.product = product.id;
+      tab.setAttribute('aria-selected', String(isSelected));
+      tab.setAttribute('aria-controls', 'dashboard');
+      tab.tabIndex = isSelected ? 0 : -1;
+
+      const stale = isStale(product.lastCollectedAt);
+      const dot = element('span', stale ? 'product-dot stale' : 'product-dot');
+      dot.title = stale ? 'Coleta atrasada ou ainda sem coletas' : 'Coleta em dia';
+      tab.append(dot, element('span', 'product-name', product.name), element('span', 'product-host', product.host), productStats(product));
+      return tab;
+    }),
+  );
+}
+
+function productStats(product) {
+  const errorTotal = product.clientErrorTotal + product.serverErrorTotal;
+  const stats = element('span', 'product-stats', `${number.format(product.requests)} acessos · `);
+  const errors = element('span', product.serverErrorTotal > 0 ? 'has-errors' : null, `${number.format(errorTotal)} erros`);
+  stats.append(errors, document.createTextNode(' · 24h'));
+  return stats;
+}
+
 export function renderGroups(container, groups) {
   container.replaceChildren(
     ...groups.map((group) => {

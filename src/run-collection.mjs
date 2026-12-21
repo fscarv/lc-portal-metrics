@@ -1,13 +1,14 @@
 import { readActuatorSnapshot } from './snapshot-reader.mjs';
 import { computeIncrements } from './increment-calculator.mjs';
+import { trackedUris } from './tracked-routes.mjs';
 
 // Prefixos separam as chaves de status ("404") das de rota ("/api/x 404") num mesmo Map.
 const statusKey = (status) => `status|${status}`;
 const routeKey = (uri, status) => `route|${uri} ${status}`;
 
-export async function runCollection({ actuatorClient, repository }) {
-  const snapshot = await readActuatorSnapshot(actuatorClient);
-  const latest = await repository.getLatestCollection();
+export async function runCollection({ product, actuatorClient, repository }) {
+  const snapshot = await readActuatorSnapshot(actuatorClient, { trackedUris: trackedUris(product.routeGroups) });
+  const latest = await repository.getLatestCollection(product.id);
 
   const { restartDetected, increments } = computeIncrements({
     previous: latest && {
@@ -21,6 +22,7 @@ export async function runCollection({ actuatorClient, repository }) {
   });
 
   const collectionId = await repository.saveCollection({
+    productId: product.id,
     uptimeSeconds: snapshot.uptimeSeconds,
     restartDetected,
     statusCounts: snapshot.statusTotals.map(({ status, total }) => ({
