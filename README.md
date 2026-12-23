@@ -2,7 +2,7 @@
 
 Dashboard de acessos e erros HTTP das APIs da LC Sistemas, montado a partir do actuator de cada uma
 (`.../metrics/http.server.requests`). O actuator zera as contagens a cada restart da API,
-então uma função agendada lê as métricas **a cada 5 minutos** e grava no **Neon (Postgres)** a diferença
+então uma função agendada lê as métricas **a cada 15 minutos** e grava no **Neon (Postgres)** a diferença
 em relação à leitura anterior. Cada produto é coletado de forma independente.
 
 | Produto | `id` | Actuator | Autenticação |
@@ -13,7 +13,7 @@ em relação à leitura anterior. Cada produto é coletado de forma independente
 A página mostra os produtos em cartões no topo; o escolhido fica no link (`#lcpass`) e no navegador.
 
 ```
-actuator (produção) ──► collect-metrics (Netlify, */5 min) ──► Neon
+actuator (produção) ──► collect-metrics (Netlify, */15 min) ──► Neon
                                                                │
 página (public/) ◄── metrics-summary (/api/summary) ◄──────────┘
 ```
@@ -54,7 +54,7 @@ npm run preview           # página com dados de exemplo em http://localhost:878
    - `ACTUATOR_BASE_URL` — opcional; padrão `https://portal-api.lcsistemas.com.br/help/admin/actuator`.
    - `LCPASS_ACTUATOR_KEY` — chave do actuator do LC Pass (nunca versionar). Sem ela, só o LC Pass falha.
    - `LCPASS_ACTUATOR_BASE_URL` — opcional; padrão `https://lcws-api.lcsistemas.com.br/actuator`.
-4. Fazer o deploy. Em **Logs → Functions → collect-metrics** deve aparecer `Coleta gravada` a cada 5 minutos.
+4. Fazer o deploy. Em **Logs → Functions → collect-metrics** deve aparecer `Coleta gravada` a cada 15 minutos.
    A primeira coleta só grava a linha de base (incrementos zerados); os números começam a subir na segunda.
    Se um produto falhar, os outros são gravados mesmo assim e a função termina com erro citando o produto.
 
@@ -67,7 +67,7 @@ Banco que já existia antes do LC Pass: rodar `npm run db:create` de novo. O sch
   por contrato com os PDVs): o painel mostra o volume de chamadas, não os registros recusados.
 - O actuator de produção do LC Pass só passa a expor `metrics` depois da mudança no lcpass_api;
   até lá a aba LC Pass mostra "Sem coletas ainda".
-- Acessos entre a última coleta e um restart da API (até 5 min) não são contados.
+- Acessos entre a última coleta e um restart da API (até 15 min) não são contados.
 - Se uma chamada ao actuator falhar, a coleta inteira é descartada; a próxima cobre o intervalo.
 - O Micrometer só mede até `management.metrics.web.server.max-uri-tags` rotas distintas (padrão 100).
   A branch `chore/actuator-max-uri-tags` do LC_PORTAL_API sobe para 750; até o deploy dela,
@@ -75,3 +75,5 @@ Banco que já existia antes do LC Pass: rodar `npm run db:create` de novo. O sch
 - Plano grátis da Netlify: 300 créditos/mês; a coleta (agora de dois produtos) usa uma fração disso,
   mas acompanhe o consumo.
   Sem senha na página: ela é tão pública quanto o actuator.
+- Plano grátis do Neon: 100 CU-horas/mês, e o banco só hiberna após 5 min sem consultas. Coletar a cada
+  5 min o mantinha sempre ligado e estourou a cota (HTTP 402); não reduzir o intervalo de 15 min.

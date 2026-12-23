@@ -10,8 +10,8 @@ const PRODUCT_STORAGE_KEY = 'selectedProduct';
 const DEFAULT_PRODUCT_ID = 'portal';
 const DEFAULT_PAGE_TITLE = 'Métricas das APIs';
 const DEFAULT_PERIOD = '24h';
-// A coleta roda a cada 5 min; três ciclos sem gravar indicam coletor parado.
-const STALE_COLLECTION_MS = 15 * 60 * 1000;
+// A coleta roda a cada 15 min; três ciclos sem gravar indicam coletor parado.
+const STALE_COLLECTION_MS = 45 * 60 * 1000;
 const DAILY_PERIODS = new Set(['7d', '30d']);
 
 const REQUEST_SERIES = [{ key: 'requests', label: 'Acessos', color: '--series-requests' }];
@@ -124,7 +124,7 @@ async function loadSummary() {
 function render() {
   const { summary } = state;
   renderLastCollection(summary.lastCollectedAt);
-  if (summary.lastCollectedAt === null) showStatus('Sem coletas ainda. A primeira aparece em até 5 minutos.', false);
+  if (summary.lastCollectedAt === null) showStatus('Sem coletas ainda. A primeira aparece em até 15 minutos.', false);
   else hideStatus();
 
   renderKpis(document.getElementById('kpis'), summary);

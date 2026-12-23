@@ -19,4 +19,4 @@ export default async () => {
   if (failures.length > 0) throw new ProductCollectionError(failures);
 };
 
-export const config = { schedule: '*/5 * * * *' };
+export const config = { schedule: '*/15 * * * *' };
