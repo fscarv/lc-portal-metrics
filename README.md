@@ -2,7 +2,7 @@
 
 Dashboard de acessos e erros HTTP das APIs da LC Sistemas, montado a partir do actuator de cada uma
 (`.../metrics/http.server.requests`). O actuator zera as contagens a cada restart da API,
-então uma função agendada lê as métricas **a cada 15 minutos** e grava no **Neon (Postgres)** a diferença
+então uma função agendada lê as métricas **a cada 15 minutos** e grava no **Supabase (Postgres)** a diferença
 em relação à leitura anterior. Cada produto é coletado de forma independente.
 
 | Produto | `id` | Actuator | Autenticação |
@@ -13,9 +13,9 @@ em relação à leitura anterior. Cada produto é coletado de forma independente
 A página mostra os produtos em cartões no topo; o escolhido fica no link (`#lcpass`) e no navegador.
 
 ```
-actuator (produção) ──► collect-metrics (Netlify, */15 min) ──► Neon
-                                                               │
-página (public/) ◄── metrics-summary (/api/summary) ◄──────────┘
+actuator (produção) ──► collect-metrics (Netlify, */15 min) ──► Supabase
+                                                                │
+página (public/) ◄── metrics-summary (/api/summary) ◄───────────┘
 ```
 
 - `public/` — página em HTML/CSS/JS puro.
@@ -43,14 +43,19 @@ npm run preview           # página com dados de exemplo em http://localhost:878
 
 ## Deploy na Netlify
 
-1. **Criar as tabelas no Neon** (uma vez):
+1. **Criar as tabelas no Supabase** (uma vez). Em **Connect**, copiar a string **Transaction pooler**
+   (porta 6543): a conexão direta (`db.<ref>.supabase.co`) só atende em IPv6. Caracteres especiais da
+   senha precisam estar codificados na URL (`@` vira `%40`). Em **Database → Settings → SSL**, baixar o certificado:
    ```bash
-   DATABASE_URL="postgres://...neon.tech/...?sslmode=require" npm run db:create
+   DATABASE_URL="postgresql://postgres.<ref>:<senha>@<host>.pooler.supabase.com:6543/postgres" \
+   DATABASE_CA_CERT="$(cat prod-ca-2021.crt)" npm run db:create
    ```
 2. Na Netlify: **Add new site → Import an existing project →** este repositório.
    O `netlify.toml` já define a pasta publicada (`public`) e as funções.
 3. Em **Site configuration → Environment variables**, criar:
-   - `DATABASE_URL` — connection string do Neon (nunca versionar).
+   - `DATABASE_URL` — connection string do Transaction pooler do Supabase (nunca versionar).
+   - `DATABASE_CA_CERT` — conteúdo do certificado baixado do Supabase, que usa uma CA própria. Sem ele a
+     conexão é recusada com `self-signed certificate in certificate chain`.
    - `ACTUATOR_BASE_URL` — opcional; padrão `https://portal-api.lcsistemas.com.br/help/admin/actuator`.
    - `LCPASS_ACTUATOR_KEY` — chave do actuator do LC Pass (nunca versionar). Sem ela, só o LC Pass falha.
    - `LCPASS_ACTUATOR_BASE_URL` — opcional; padrão `https://lcws-api.lcsistemas.com.br/actuator`.
@@ -60,6 +65,11 @@ npm run preview           # página com dados de exemplo em http://localhost:878
 
 Banco que já existia antes do LC Pass: rodar `npm run db:create` de novo. O schema é idempotente e o
 `ALTER TABLE` marca as coletas existentes como `portal`.
+
+### Importar o histórico do Neon
+
+Com as mesmas variáveis do passo 1 e a string antiga em `NEON_DATABASE_URL`, rodar `npm run db:import-neon`
+uma única vez. Só lê do Neon, grava tudo em uma transação e recusa rodar se o período já foi importado.
 
 ## Limitações conhecidas
 
@@ -75,5 +85,5 @@ Banco que já existia antes do LC Pass: rodar `npm run db:create` de novo. O sch
 - Plano grátis da Netlify: 300 créditos/mês; a coleta (agora de dois produtos) usa uma fração disso,
   mas acompanhe o consumo.
   Sem senha na página: ela é tão pública quanto o actuator.
-- Plano grátis do Neon: 100 CU-horas/mês, e o banco só hiberna após 5 min sem consultas. Coletar a cada
-  5 min o mantinha sempre ligado e estourou a cota (HTTP 402); não reduzir o intervalo de 15 min.
+- Plano grátis do Supabase: 500 MB de banco, sem backup automático, e pausa após 1 semana sem atividade.
+  Não há limpeza de coletas antigas: 20 dias a cada 5 min ocuparam 94 MB. Acompanhe o tamanho.

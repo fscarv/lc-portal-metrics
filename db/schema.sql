@@ -29,3 +29,8 @@ CREATE TABLE IF NOT EXISTS route_status_count (
   increment        bigint   NOT NULL,
   PRIMARY KEY (collection_id, uri, status)
 );
+
+-- O Supabase publica o schema public na Data API; sem policies, só o dono das tabelas (a DATABASE_URL) acessa.
+ALTER TABLE collection ENABLE ROW LEVEL SECURITY;
+ALTER TABLE status_count ENABLE ROW LEVEL SECURITY;
+ALTER TABLE route_status_count ENABLE ROW LEVEL SECURITY;

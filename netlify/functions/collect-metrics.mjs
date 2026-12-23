@@ -1,16 +1,18 @@
 import { createActuatorClient } from '../../src/actuator-client.mjs';
 import { createMetricsRepository } from '../../src/metrics-repository.mjs';
-import { createNeonQuery } from '../../src/neon-query.mjs';
+import { withPostgresQuery } from '../../src/postgres-query.mjs';
 import { collectProducts, ProductCollectionError } from '../../src/collect-products.mjs';
-import { actuatorClientOptions } from '../../src/config.mjs';
+import { actuatorClientOptions, databaseOptions } from '../../src/config.mjs';
 import { PRODUCTS } from '../../src/products.mjs';
 
 export default async () => {
-  const { collected, failures } = await collectProducts({
-    products: PRODUCTS,
-    createActuatorClient: (product) => createActuatorClient(actuatorClientOptions(product)),
-    repository: createMetricsRepository(createNeonQuery(process.env.DATABASE_URL)),
-  });
+  const { collected, failures } = await withPostgresQuery(databaseOptions(), (runQuery) =>
+    collectProducts({
+      products: PRODUCTS,
+      createActuatorClient: (product) => createActuatorClient(actuatorClientOptions(product)),
+      repository: createMetricsRepository(runQuery),
+    }),
+  );
 
   for (const result of collected) console.log('Coleta gravada', result);
   for (const { productId, error } of failures) {

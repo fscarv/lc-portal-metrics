@@ -14,8 +14,9 @@ const SAVE_COLLECTION_SQL = `
   )
   SELECT id FROM new_collection`;
 
+// Por data, não por id: o histórico importado recebe ids maiores que os das coletas novas.
 const LATEST_COLLECTION_SQL =
-  'SELECT id, uptime_seconds FROM collection WHERE product = $1 ORDER BY id DESC LIMIT 1';
+  'SELECT id, uptime_seconds FROM collection WHERE product = $1 ORDER BY collected_at DESC, id DESC LIMIT 1';
 const STATUS_TOTALS_SQL = 'SELECT status, cumulative_total FROM status_count WHERE collection_id = $1';
 const ROUTE_STATUS_TOTALS_SQL =
   'SELECT uri, status, cumulative_total FROM route_status_count WHERE collection_id = $1';

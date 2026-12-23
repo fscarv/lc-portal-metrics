@@ -16,3 +16,7 @@ export function actuatorClientOptions(product, environment = process.env) {
   if (!key) throw new MissingConfigurationError(keyVariable);
   return { baseUrl, headers: { [ACTUATOR_KEY_HEADER]: key } };
 }
+
+export function databaseOptions(environment = process.env) {
+  return { databaseUrl: environment.DATABASE_URL, caCertificate: environment.DATABASE_CA_CERT };
+}
